@@ -19,37 +19,22 @@ if ($resKurir) {
     }
 }
 
-// Ambil daftar tahun penjemputan tersedia dari pesanan secara dinamis + rentang tahun relevan
-$daftarTahunDb = [];
+// Ambil daftar tahun tersedia dari pesanan
+$daftarTahun = [];
 $resTahun = mysqli_query(
     $conn,
-    "SELECT DISTINCT YEAR(tanggal_angkut) AS th
+    "SELECT DISTINCT YEAR(created_at) AS th
      FROM pesanan
-     WHERE tanggal_angkut IS NOT NULL
+     WHERE created_at IS NOT NULL
      ORDER BY th DESC"
 );
 if ($resTahun) {
     while ($t = mysqli_fetch_assoc($resTahun)) {
         if (!empty($t["th"])) {
-            $daftarTahunDb[] = (int) $t["th"];
+            $daftarTahun[] = (int) $t["th"];
         }
     }
 }
-
-$tahunSekarang = (int) date("Y");
-$tahunMulai = min(
-    $tahunSekarang - 3,
-    !empty($daftarTahunDb) ? min($daftarTahunDb) : $tahunSekarang - 3
-);
-$tahunAkhir = max(
-    $tahunSekarang + 4,
-    !empty($daftarTahunDb) ? max($daftarTahunDb) : $tahunSekarang + 4
-);
-$daftarTahun = array_values(array_unique(array_merge(
-    range($tahunMulai, $tahunAkhir),
-    $daftarTahunDb
-)));
-rsort($daftarTahun);
 
 // Filter parameter GET
 $prosesValid = ["semua", "menunggu", "terkonfirm", "selesai", "dibatalkan", "ditolak_kurir"];
@@ -58,49 +43,19 @@ if (!in_array($filterProses, $prosesValid, true)) {
     $filterProses = "semua";
 }
 
-$filterTanggal = trim((string) ($_GET["tanggal"] ?? ""));
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $filterTanggal)) {
-    $filterTanggal = "";
-} else {
-    $dtCek = DateTime::createFromFormat("!Y-m-d", $filterTanggal);
-    if (!$dtCek || $dtCek->format("Y-m-d") !== $filterTanggal) {
-        $filterTanggal = "";
-    }
-}
-
 $filterBulan = isset($_GET["bulan"]) ? (int) $_GET["bulan"] : 0;
 if ($filterBulan < 0 || $filterBulan > 12) {
     $filterBulan = 0;
 }
 
-$rawTahun = trim((string) ($_GET["tahun"] ?? ""));
-if (
-    $rawTahun === ""
-    || strcasecmp($rawTahun, "semua") === 0
-    || strcasecmp($rawTahun, "semua tahun") === 0
-    || $rawTahun === "0"
-) {
-    $filterTahun = 0;
-} elseif (preg_match('/^\d{1,4}$/', $rawTahun)) {
-    $filterTahun = (int) $rawTahun;
-} else {
+$filterTahun = isset($_GET["tahun"]) ? (int) $_GET["tahun"] : 0;
+if ($filterTahun < 0) {
     $filterTahun = 0;
 }
 
 $cariAkun = trim($_GET["q"] ?? "");
-$cariNomor = trim((string) ($_GET["no_pesanan"] ?? ""));
-$cariNomorBersih = ltrim($cariNomor, "# \t\n\r\0\x0B");
-if ($cariNomorBersih === "" && $cariNomor !== "") {
-    $cariNomorBersih = $cariNomor;
-}
 
-$perPage = 20;
-$hal = isset($_GET["hal"]) ? (int) $_GET["hal"] : 1;
-if ($hal < 1) {
-    $hal = 1;
-}
-
-// Hitung statistik proses (berdasarkan tanggal penjemputan, pencarian akun, & nomor pesanan)
+// Hitung statistik proses (menghormati filter bulan, tahun, dan pencarian akun jika diisi)
 $statistik = [
     "semua" => 0,
     "menunggu" => 0,
@@ -114,18 +69,13 @@ $whereStat = [];
 $typesStat = "";
 $paramsStat = [];
 
-if ($filterTanggal !== "") {
-    $whereStat[] = "DATE(p.tanggal_angkut) = ?";
-    $typesStat .= "s";
-    $paramsStat[] = $filterTanggal;
-}
 if ($filterBulan > 0) {
-    $whereStat[] = "MONTH(p.tanggal_angkut) = ?";
+    $whereStat[] = "MONTH(p.created_at) = ?";
     $typesStat .= "i";
     $paramsStat[] = $filterBulan;
 }
 if ($filterTahun > 0) {
-    $whereStat[] = "YEAR(p.tanggal_angkut) = ?";
+    $whereStat[] = "YEAR(p.created_at) = ?";
     $typesStat .= "i";
     $paramsStat[] = $filterTahun;
 }
@@ -135,11 +85,6 @@ if ($cariAkun !== "") {
     $likeParam = "%" . $cariAkun . "%";
     $paramsStat[] = $likeParam;
     $paramsStat[] = $likeParam;
-}
-if ($cariNomorBersih !== "") {
-    $whereStat[] = "CAST(p.id AS CHAR) LIKE ?";
-    $typesStat .= "s";
-    $paramsStat[] = "%" . $cariNomorBersih . "%";
 }
 
 $sqlStat = "SELECT p.status, COUNT(*) AS jumlah
@@ -193,31 +138,6 @@ if ($filterProses === "menunggu") {
     $whereOrders[] = "p.status = 'ditolak_kurir'";
 }
 
-$sqlCount = "SELECT COUNT(*) AS total
-             FROM pesanan p
-             LEFT JOIN users pelanggan ON p.user_id = pelanggan.id";
-if (!empty($whereOrders)) {
-    $sqlCount .= " WHERE " . implode(" AND ", $whereOrders);
-}
-
-$totalCocok = 0;
-$stmtCount = mysqli_prepare($conn, $sqlCount);
-if ($stmtCount) {
-    if ($typesOrders !== "") {
-        mysqli_stmt_bind_param($stmtCount, $typesOrders, ...$paramsOrders);
-    }
-    mysqli_stmt_execute($stmtCount);
-    $rowCount = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtCount));
-    $totalCocok = (int) ($rowCount["total"] ?? 0);
-    mysqli_stmt_close($stmtCount);
-}
-
-$totalHalaman = max(1, (int) ceil($totalCocok / $perPage));
-if ($hal > $totalHalaman) {
-    $hal = $totalHalaman;
-}
-$offset = ($hal - 1) * $perPage;
-
 $sqlOrders = "SELECT
                 p.*,
                 pelanggan.username AS username_pelanggan,
@@ -231,30 +151,24 @@ $sqlOrders = "SELECT
 if (!empty($whereOrders)) {
     $sqlOrders .= " WHERE " . implode(" AND ", $whereOrders);
 }
-if ($cariNomorBersih !== "") {
-    $sqlOrders .= " ORDER BY (CAST(p.id AS CHAR) = ?) DESC, p.tanggal_angkut DESC, p.created_at DESC, p.id DESC LIMIT ? OFFSET ?";
-    $typesFetch = $typesOrders . "sii";
-    $paramsFetch = array_merge($paramsOrders, [$cariNomorBersih, $perPage, $offset]);
-} else {
-    $sqlOrders .= " ORDER BY p.tanggal_angkut DESC, p.created_at DESC, p.id DESC LIMIT ? OFFSET ?";
-    $typesFetch = $typesOrders . "ii";
-    $paramsFetch = array_merge($paramsOrders, [$perPage, $offset]);
-}
+$sqlOrders .= " ORDER BY p.created_at DESC, p.id DESC";
 
 $stmtOrders = mysqli_prepare($conn, $sqlOrders);
 $kelompokBulan = [];
 $totalTampil = 0;
 
 if ($stmtOrders) {
-    mysqli_stmt_bind_param($stmtOrders, $typesFetch, ...$paramsFetch);
+    if ($typesOrders !== "") {
+        mysqli_stmt_bind_param($stmtOrders, $typesOrders, ...$paramsOrders);
+    }
     mysqli_stmt_execute($stmtOrders);
     $resOrders = mysqli_stmt_get_result($stmtOrders);
 
     while ($row = mysqli_fetch_assoc($resOrders)) {
-        $ymKey = !empty($row["tanggal_angkut"]) ? date("Y-m", strtotime($row["tanggal_angkut"])) : "lainnya";
+        $ymKey = !empty($row["created_at"]) ? date("Y-m", strtotime($row["created_at"])) : "lainnya";
         if (!isset($kelompokBulan[$ymKey])) {
             $kelompokBulan[$ymKey] = [
-                "label" => $ymKey === "lainnya" ? "Tanggal Penjemputan Tidak Diketahui" : "Penjemputan " . formatBulanTahun($ymKey),
+                "label" => $ymKey === "lainnya" ? "Tanggal Tidak Diketahui" : formatBulanTahun($ymKey),
                 "items" => [],
                 "total_biaya" => 0.0
             ];
@@ -275,77 +189,21 @@ $labelStatus = [
     "ditolak_kurir" => "Batal (Ditolak Kurir)"
 ];
 
-$exportFilterQuery = http_build_query([
-    "proses" => $filterProses,
-    "tanggal" => $filterTanggal,
-    "bulan" => $filterBulan,
-    "tahun" => $filterTahun,
-    "q" => $cariAkun,
-    "no_pesanan" => $cariNomor
-]);
-
 $currentFilterQuery = http_build_query([
     "proses" => $filterProses,
-    "tanggal" => $filterTanggal,
     "bulan" => $filterBulan,
     "tahun" => $filterTahun,
-    "q" => $cariAkun,
-    "no_pesanan" => $cariNomor,
-    "hal" => $hal
+    "q" => $cariAkun
 ]);
 
-$buildProsesUrl = function (string $proses) use ($filterTanggal, $filterBulan, $filterTahun, $cariAkun, $cariNomor): string {
+$buildProsesUrl = function (string $proses) use ($filterBulan, $filterTahun, $cariAkun): string {
     return "index.php?" . http_build_query([
         "page" => "pesanan",
         "proses" => $proses,
-        "tanggal" => $filterTanggal,
         "bulan" => $filterBulan,
         "tahun" => $filterTahun,
-        "q" => $cariAkun,
-        "no_pesanan" => $cariNomor
+        "q" => $cariAkun
     ]);
-};
-
-$resetNomorParams = [
-    "page" => "pesanan",
-    "proses" => $filterProses
-];
-if ($filterTanggal !== "") {
-    $resetNomorParams["tanggal"] = $filterTanggal;
-}
-if ($filterBulan > 0) {
-    $resetNomorParams["bulan"] = $filterBulan;
-}
-if ($filterTahun > 0) {
-    $resetNomorParams["tahun"] = $filterTahun;
-}
-if ($cariAkun !== "") {
-    $resetNomorParams["q"] = $cariAkun;
-}
-$resetNomorUrl = "index.php?" . http_build_query($resetNomorParams);
-
-$buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $filterBulan, $filterTahun, $cariAkun, $cariNomor): string {
-    $params = [
-        "page" => "pesanan",
-        "proses" => $filterProses,
-        "hal" => $targetHal
-    ];
-    if ($filterTanggal !== "") {
-        $params["tanggal"] = $filterTanggal;
-    }
-    if ($filterBulan > 0) {
-        $params["bulan"] = $filterBulan;
-    }
-    if ($filterTahun > 0) {
-        $params["tahun"] = $filterTahun;
-    }
-    if ($cariAkun !== "") {
-        $params["q"] = $cariAkun;
-    }
-    if ($cariNomor !== "") {
-        $params["no_pesanan"] = $cariNomor;
-    }
-    return "index.php?" . http_build_query($params);
 };
 ?>
 
@@ -429,221 +287,65 @@ $buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $f
             </a>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="pill-tag">
-                <?= $totalHalaman > 1 ? ($totalTampil . " dari " . $totalCocok . " pesanan") : ($totalTampil . " pesanan ditampilkan") ?>
-            </span>
-            <a href="index.php?page=pesanan&<?= e($exportFilterQuery) ?>&export=xls" class="btn btn-sm btn-success">Export Excel (Tabel)</a>
-            <a href="index.php?page=pesanan&<?= e($exportFilterQuery) ?>&export=csv" class="btn btn-sm btn-outline">Export CSV</a>
+            <span class="pill-tag"><?= $totalTampil ?> pesanan ditampilkan</span>
+            <a href="index.php?page=pesanan&<?= e($currentFilterQuery) ?>&export=xls" class="btn btn-sm btn-success">Export Excel (Tabel)</a>
+            <a href="index.php?page=pesanan&<?= e($currentFilterQuery) ?>&export=csv" class="btn btn-sm btn-outline">Export CSV</a>
         </div>
     </div>
 
-    <?php
-        $jumlahFilterPesananAktif = ($cariAkun !== "" ? 1 : 0)
-            + ($filterTanggal !== "" ? 1 : 0)
-            + ($filterBulan > 0 ? 1 : 0)
-            + ($filterTahun > 0 ? 1 : 0);
-    ?>
-    <div class="filter-collapse-wrap <?= $jumlahFilterPesananAktif > 0 ? 'is-open' : '' ?>" id="adminFilterPesanan">
-        <div class="mobile-filter-bar">
-            <button type="button" class="btn btn-outline btn-sm mobile-filter-toggle" data-filter-target="adminFilterPesanan" aria-expanded="<?= $jumlahFilterPesananAktif > 0 ? 'true' : 'false' ?>">
-                <span class="mobile-filter-toggle-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                    <span>Filter</span>
-                    <?php if ($jumlahFilterPesananAktif > 0): ?>
-                        <span class="filter-active-badge"><?= $jumlahFilterPesananAktif ?></span>
-                    <?php endif; ?>
-                </span>
-                <span class="filter-chevron" aria-hidden="true">&#9662;</span>
-            </button>
-            <?php if ($jumlahFilterPesananAktif > 0): ?>
-                <a href="index.php?page=pesanan" class="btn btn-outline btn-sm mobile-filter-reset-inline">Reset</a>
-            <?php endif; ?>
+    <!-- Filter Pencarian Akun + Bulan + Tahun -->
+    <form class="filter-bar" method="GET" action="index.php">
+        <input type="hidden" name="page" value="pesanan">
+        <input type="hidden" name="proses" value="<?= e($filterProses) ?>">
+
+        <div class="filter-field">
+            <label for="filterCariAkun">Cari Nama Akun Pengguna / Pelanggan</label>
+            <input
+                type="text"
+                id="filterCariAkun"
+                name="q"
+                class="input-control"
+                value="<?= e($cariAkun) ?>"
+                placeholder="Ketik username akun atau nama pelanggan..."
+            >
         </div>
 
-        <div class="filter-collapse-body">
-            <!-- Filter Pencarian Akun + Tanggal/Bulan/Tahun Penjemputan -->
-            <form class="filter-bar filter-bar-orders" method="GET" action="index.php">
-                <input type="hidden" name="page" value="pesanan">
-                <input type="hidden" name="proses" value="<?= e($filterProses) ?>">
-                <?php if ($cariNomor !== ""): ?>
-                    <input type="hidden" name="no_pesanan" value="<?= e($cariNomor) ?>">
-                <?php endif; ?>
-
-                <div class="filter-field filter-field-search">
-                    <label for="filterCariAkun">Cari Nama Akun / Pelanggan</label>
-                    <input
-                        type="text"
-                        id="filterCariAkun"
-                        name="q"
-                        class="input-control"
-                        value="<?= e($cariAkun) ?>"
-                        placeholder="Ketik username akun atau nama pelanggan..."
-                    >
-                </div>
-
-                <div class="filter-field">
-                    <label for="filterTanggal">Tanggal Penjemputan</label>
-                    <input
-                        type="date"
-                        id="filterTanggal"
-                        name="tanggal"
-                        class="input-control"
-                        value="<?= e($filterTanggal) ?>"
-                    >
-                </div>
-
-                <div class="filter-field">
-                    <label for="filterBulan">Bulan Penjemputan</label>
-                    <select id="filterBulan" name="bulan" class="select-control">
-                        <option value="0">Semua Bulan</option>
-                        <?php for ($b = 1; $b <= 12; $b++): ?>
-                            <option value="<?= $b ?>" <?= $filterBulan === $b ? "selected" : "" ?>>
-                                <?= e(namaBulanIndo($b)) ?>
-                            </option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
-
-                <div class="filter-field">
-                    <label for="filterTahunInput">Tahun Penjemputan</label>
-                    <div class="year-combobox" id="yearCombobox">
-                        <input
-                            type="text"
-                            id="filterTahunInput"
-                            name="tahun"
-                            class="input-control year-input"
-                            value="<?= $filterTahun > 0 ? e((string) $filterTahun) : "" ?>"
-                            placeholder="Semua Tahun (atau ketik tahun...)"
-                            inputmode="numeric"
-                            maxlength="4"
-                            autocomplete="off"
-                            role="combobox"
-                            aria-autocomplete="list"
-                            aria-expanded="false"
-                            aria-controls="yearDropdownList"
-                        >
-                        <button
-                            type="button"
-                            class="year-clear-btn"
-                            id="yearClearBtn"
-                            title="Pilih Semua Tahun"
-                            aria-label="Hapus filter tahun (Semua Tahun)"
-                            <?= $filterTahun > 0 ? "" : "hidden" ?>
-                        >&times;</button>
-                        <button
-                            type="button"
-                            class="year-toggle-btn"
-                            id="yearToggleBtn"
-                            title="Tampilkan daftar tahun"
-                            aria-label="Tampilkan daftar tahun"
-                        >&#9662;</button>
-
-                        <div class="year-dropdown" id="yearDropdownList" role="listbox" hidden>
-                            <button
-                                type="button"
-                                class="year-option year-option-all <?= $filterTahun === 0 ? "is-selected" : "" ?>"
-                                data-value=""
-                                role="option"
-                                aria-selected="<?= $filterTahun === 0 ? "true" : "false" ?>"
-                            >
-                                <span>Semua Tahun</span>
-                                <small>Tampilkan semua</small>
-                            </button>
-                            <?php foreach ($daftarTahun as $th): ?>
-                                <button
-                                    type="button"
-                                    class="year-option <?= $filterTahun === $th ? "is-selected" : "" ?>"
-                                    data-value="<?= $th ?>"
-                                    role="option"
-                                    aria-selected="<?= $filterTahun === $th ? "true" : "false" ?>"
-                                >
-                                    <span><?= $th ?></span>
-                                    <?php if ($th === $tahunSekarang): ?>
-                                        <small>Tahun ini</small>
-                                    <?php elseif (in_array($th, $daftarTahunDb, true)): ?>
-                                        <small>Ada data</small>
-                                    <?php endif; ?>
-                                </button>
-                            <?php endforeach; ?>
-                            <div class="year-custom-hint" id="yearCustomHint" hidden></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="filter-actions">
-                    <button type="submit" class="btn btn-blue">Terapkan</button>
-                    <a href="index.php?page=pesanan" class="btn btn-outline">Reset</a>
-                </div>
-            </form>
+        <div class="filter-field">
+            <label for="filterBulan">Filter Bulan</label>
+            <select id="filterBulan" name="bulan" class="select-control">
+                <option value="0">Semua Bulan</option>
+                <?php for ($b = 1; $b <= 12; $b++): ?>
+                    <option value="<?= $b ?>" <?= $filterBulan === $b ? "selected" : "" ?>>
+                        <?= e(namaBulanIndo($b)) ?>
+                    </option>
+                <?php endfor; ?>
+            </select>
         </div>
-    </div>
 
-    <!-- Kontrol Pencarian Nomor Pesanan (Tepat di Atas Tabel) -->
-    <div class="order-number-toolbar">
-        <form class="order-number-search-form" method="GET" action="index.php" role="search" aria-label="Pencarian nomor pesanan">
-            <input type="hidden" name="page" value="pesanan">
-            <input type="hidden" name="proses" value="<?= e($filterProses) ?>">
-            <?php if ($cariAkun !== ""): ?>
-                <input type="hidden" name="q" value="<?= e($cariAkun) ?>">
-            <?php endif; ?>
-            <?php if ($filterTanggal !== ""): ?>
-                <input type="hidden" name="tanggal" value="<?= e($filterTanggal) ?>">
-            <?php endif; ?>
-            <?php if ($filterBulan > 0): ?>
-                <input type="hidden" name="bulan" value="<?= e($filterBulan) ?>">
-            <?php endif; ?>
-            <?php if ($filterTahun > 0): ?>
-                <input type="hidden" name="tahun" value="<?= e($filterTahun) ?>">
-            <?php endif; ?>
-
-            <label for="searchOrderNo" class="order-search-label">Nomor Pesanan</label>
-
-            <div class="order-search-input-wrap">
-                <svg class="order-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <path d="m21 21-4.3-4.3"></path>
-                </svg>
-                <input
-                    type="text"
-                    id="searchOrderNo"
-                    name="no_pesanan"
-                    class="input-control order-search-input"
-                    value="<?= e($cariNomor) ?>"
-                    placeholder="Cari nomor pesanan..."
-                    autocomplete="off"
-                >
-            </div>
-
-            <div class="order-search-actions">
-                <button type="submit" class="btn btn-blue order-search-btn">Cari</button>
-                <a href="<?= e($resetNomorUrl) ?>" class="btn btn-outline order-search-reset-btn">Reset</a>
-            </div>
-        </form>
-
-        <div class="order-search-meta">
-            <?php if ($cariNomor !== ""): ?>
-                <span class="order-search-active-pill">
-                    Hasil nomor: <strong>#<?= e($cariNomorBersih) ?></strong> · <?= $totalCocok ?> cocok
-                </span>
-            <?php else: ?>
-                <span class="muted-text order-search-hint">
-                    Ketik nomor lengkap atau sebagian (mis. <code>25</code> atau <code>#25</code>).
-                </span>
-            <?php endif; ?>
+        <div class="filter-field">
+            <label for="filterTahun">Filter Tahun</label>
+            <select id="filterTahun" name="tahun" class="select-control">
+                <option value="0">Semua Tahun</option>
+                <?php foreach ($daftarTahun as $th): ?>
+                    <option value="<?= $th ?>" <?= $filterTahun === $th ? "selected" : "" ?>>
+                        <?= $th ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
-    </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-blue">Terapkan</button>
+            <a href="index.php?page=pesanan" class="btn btn-outline">Reset</a>
+        </div>
+    </form>
 </section>
 
 <?php if (empty($kelompokBulan)): ?>
     <section class="panel">
         <div class="empty-state">
-            <?php if ($cariNomor !== ""): ?>
-                <strong>Pesanan tidak ditemukan.</strong>
-                <p>Tidak ada pesanan dengan nomor yang cocok dengan "<?= e($cariNomor) ?>". Periksa kembali nomor pesanan atau tekan Reset.</p>
-            <?php else: ?>
-                <strong>Tidak ada pesanan yang cocok</strong>
-                <p>Ubah filter proses, tanggal/bulan/tahun, atau kata kunci pencarian akun pengguna.</p>
-            <?php endif; ?>
+            <strong>Tidak ada pesanan yang cocok</strong>
+            <p>Ubah filter proses, bulan/tahun, atau kata kunci pencarian akun pengguna.</p>
         </div>
     </section>
 <?php else: ?>
@@ -683,14 +385,14 @@ $buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $f
                                 $usernamePelanggan = $p["username_pelanggan"] ?? null;
                             ?>
                             <tr id="order-row-<?= (int) $p["id"] ?>">
-                                <td data-label="Pesanan">
+                                <td>
                                     <strong>#<?= e($p["id"]) ?></strong><br>
                                     <span class="muted-text">
                                         <?= $p["user_id"] ? "User ID " . e($p["user_id"]) : "Akun dihapus" ?>
                                     </span>
                                 </td>
 
-                                <td class="cell-stack" data-label="Akun &amp; Pelanggan">
+                                <td class="cell-stack">
                                     <p><strong><?= e($p["nama_pelanggan"]) ?></strong></p>
                                     <p>
                                         <?php if ($usernamePelanggan !== null): ?>
@@ -705,14 +407,14 @@ $buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $f
                                     <p class="muted-text">WA: <?= e($p["nomor_whatsapp"]) ?></p>
                                 </td>
 
-                                <td class="cell-stack" data-label="Detail Perjalanan">
+                                <td class="cell-stack">
                                     <p><strong><?= e($p["kendaraan"]) ?></strong> • <?= e($p["jarak_km"]) ?> km</p>
                                     <p class="route-line" title="<?= e($p["alamat_penjemputan"]) ?>"><strong>Dari:</strong> <?= e($p["alamat_penjemputan"]) ?></p>
                                     <p class="route-line" title="<?= e($p["alamat_tujuan"]) ?>"><strong>Ke:</strong> <?= e($p["alamat_tujuan"]) ?></p>
                                     <p class="muted-text">Catatan: <?= e($p["catatan"] ?: "-") ?></p>
                                 </td>
 
-                                <td class="cell-stack" data-label="Jadwal &amp; Biaya">
+                                <td class="cell-stack">
                                     <p><strong>Angkut:</strong> <?= e($p["tanggal_angkut"]) ?></p>
                                     <p class="muted-text">Dibuat: <?= e(date("d M Y H:i", strtotime($p["created_at"]))) ?></p>
                                     <?php if (!empty($p["selesai_pada"])): ?>
@@ -725,7 +427,7 @@ $buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $f
                                     </p>
                                 </td>
 
-                                <td class="cell-stack" data-label="Status &amp; Bukti">
+                                <td class="cell-stack">
                                     <p>
                                         <span class="badge badge-<?= e($status) ?>">
                                             <?= e($label) ?>
@@ -781,7 +483,7 @@ $buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $f
                                     <?php endif; ?>
                                 </td>
 
-                                <td data-label="Aksi Admin &amp; Kurir">
+                                <td>
                                     <div class="order-action-stack">
                                         <div class="muted-text">
                                             Kurir:
@@ -846,55 +548,6 @@ $buildPageUrl = function (int $targetHal) use ($filterProses, $filterTanggal, $f
             </div>
         </section>
     <?php endforeach; ?>
-
-    <?php if ($totalHalaman > 1): ?>
-        <nav class="pagination-bar" aria-label="Navigasi halaman daftar pesanan">
-            <div class="pagination-info">
-                Halaman <strong><?= $hal ?></strong> dari <strong><?= $totalHalaman ?></strong>
-                <span class="muted-text">• Total <?= $totalCocok ?> pesanan</span>
-            </div>
-
-            <div class="pagination-links">
-                <?php if ($hal > 1): ?>
-                    <a class="page-btn" href="<?= e($buildPageUrl($hal - 1)) ?>">&larr; Sebelumnya</a>
-                <?php else: ?>
-                    <span class="page-btn is-disabled" aria-disabled="true">&larr; Sebelumnya</span>
-                <?php endif; ?>
-
-                <?php
-                    $startPage = max(1, $hal - 2);
-                    $endPage = min($totalHalaman, $hal + 2);
-                ?>
-                <?php if ($startPage > 1): ?>
-                    <a class="page-btn" href="<?= e($buildPageUrl(1)) ?>">1</a>
-                    <?php if ($startPage > 2): ?>
-                        <span class="page-ellipsis">&hellip;</span>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php for ($i = $startPage; $i <= $endPage; $i++): ?>
-                    <a class="page-btn <?= $i === $hal ? 'is-active' : '' ?>"
-                       href="<?= e($buildPageUrl($i)) ?>"
-                       <?= $i === $hal ? 'aria-current="page"' : '' ?>>
-                        <?= $i ?>
-                    </a>
-                <?php endfor; ?>
-
-                <?php if ($endPage < $totalHalaman): ?>
-                    <?php if ($endPage < $totalHalaman - 1): ?>
-                        <span class="page-ellipsis">&hellip;</span>
-                    <?php endif; ?>
-                    <a class="page-btn" href="<?= e($buildPageUrl($totalHalaman)) ?>"><?= $totalHalaman ?></a>
-                <?php endif; ?>
-
-                <?php if ($hal < $totalHalaman): ?>
-                    <a class="page-btn" href="<?= e($buildPageUrl($hal + 1)) ?>">Berikutnya &rarr;</a>
-                <?php else: ?>
-                    <span class="page-btn is-disabled" aria-disabled="true">Berikutnya &rarr;</span>
-                <?php endif; ?>
-            </div>
-        </nav>
-    <?php endif; ?>
 <?php endif; ?>
 
 <!-- Modal Tolak Pesanan -->

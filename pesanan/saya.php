@@ -16,12 +16,6 @@ if ($role !== "pelanggan") {
 
 require_once "../koneksi.php";
 require_once "../includes/pesanan_otomatis.php";
-require_once "../includes/password_reset_helper.php";
-
-if (!validasiVersiSesiLogin($conn)) {
-    header("Location: ../auth/Form%20login.php?sesi=kedaluwarsa");
-    exit;
-}
 
 $user_id = (int) $_SESSION["user_id"];
 
@@ -793,13 +787,6 @@ body {
     .stat-number { font-size: 22px; }
     .oc-price { font-size: 18px; }
     .page-header h1 { font-size: 22px; }
-    .topbar { padding: 8px 3%; gap: 8px; }
-    .topbar-brand { font-size: 18px; gap: 7px; }
-    .topbar-brand img { width: 30px; height: 30px; }
-    .topbar-nav { gap: 10px; }
-    .topbar-link { font-size: 12px; }
-    .topbar-user span { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .oc-actions .btn-action { flex: 1 1 auto; justify-content: center; }
 }
 </style>
 </head>

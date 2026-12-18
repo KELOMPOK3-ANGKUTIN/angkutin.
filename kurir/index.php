@@ -405,66 +405,31 @@ $labelStatus = [
     "ditolak" => "Ditolak kurir"
 ];
 
-$namaBulanKurir = [
-    1 => "Januari", 2 => "Februari", 3 => "Maret", 4 => "April",
-    5 => "Mei", 6 => "Juni", 7 => "Juli", 8 => "Agustus",
-    9 => "September", 10 => "Oktober", 11 => "November", 12 => "Desember"
+$opsiFilterStatus = [
+    "menunggu" => "Menunggu",
+    "terkonfirm" => "Terkonfirmasi"
 ];
 
-// Ambil daftar tahun penjemputan dari database secara dinamis + rentang tahun relevan
-$daftarTahunKurirDb = [];
-$stmtThKurir = mysqli_prepare(
-    $conn,
-    "SELECT DISTINCT YEAR(tanggal_angkut) AS th
-     FROM pesanan
-     WHERE kurir_id = ? AND tanggal_angkut IS NOT NULL
-     ORDER BY th DESC"
-);
-if ($stmtThKurir) {
-    mysqli_stmt_bind_param($stmtThKurir, "i", $user_id);
-    mysqli_stmt_execute($stmtThKurir);
-    $resThKurir = mysqli_stmt_get_result($stmtThKurir);
-    while ($rowTh = mysqli_fetch_assoc($resThKurir)) {
-        if (!empty($rowTh["th"])) {
-            $daftarTahunKurirDb[] = (int) $rowTh["th"];
-        }
-    }
-    mysqli_stmt_close($stmtThKurir);
-}
-
 // ========================================
-// BACA FILTER DARI URL (BERDASARKAN TANGGAL PENJEMPUTAN)
+// BACA FILTER DARI URL
 // ========================================
 $fTanggal = trim((string) ($_GET["tanggal"] ?? ""));
-$fBulanRaw = trim((string) ($_GET["bulan"] ?? ""));
-$fTahunRaw = trim((string) ($_GET["tahun"] ?? ""));
+$fBulan = trim((string) ($_GET["bulan"] ?? ""));
+$fTahun = trim((string) ($_GET["tahun"] ?? ""));
+$fStatus = trim((string) ($_GET["status"] ?? ""));
 $fNama = trim((string) ($_GET["nama"] ?? ""));
 
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fTanggal)) {
     $fTanggal = "";
-} else {
-    $dtKurirCek = DateTime::createFromFormat("!Y-m-d", $fTanggal);
-    if (!$dtKurirCek || $dtKurirCek->format("Y-m-d") !== $fTanggal) {
-        $fTanggal = "";
-    }
 }
-
-$fBulan = 0;
-if (preg_match('/^\d{1,2}$/', $fBulanRaw)) {
-    $bInt = (int) $fBulanRaw;
-    if ($bInt >= 1 && $bInt <= 12) {
-        $fBulan = $bInt;
-    }
-} elseif (preg_match('/^\d{4}-(\d{2})$/', $fBulanRaw, $mBulan)) {
-    $bInt = (int) $mBulan[1];
-    if ($bInt >= 1 && $bInt <= 12) {
-        $fBulan = $bInt;
-    }
+if (!preg_match('/^\d{4}-\d{2}$/', $fBulan)) {
+    $fBulan = "";
 }
-
-$fTahun = 0;
-if (preg_match('/^\d{4}$/', $fTahunRaw)) {
-    $fTahun = (int) $fTahunRaw;
+if (!preg_match('/^\d{4}$/', $fTahun)) {
+    $fTahun = "";
+}
+if (!array_key_exists($fStatus, $opsiFilterStatus)) {
+    $fStatus = "";
 }
 
 $fNamaTokens = [];
@@ -485,8 +450,8 @@ if ($fNama !== "") {
     }
 }
 
-$filterAktif = $fTanggal !== "" || $fBulan > 0
-    || $fTahun > 0 || $fNamaTokens !== [];
+$filterAktif = $fTanggal !== "" || $fBulan !== ""
+    || $fTahun !== "" || $fStatus !== "" || $fNamaTokens !== [];
 
 // ========================================
 // RINGKASAN STATISTIK (SINKRON DENGAN TIAP HALAMAN SIDEBAR)
@@ -633,16 +598,22 @@ if ($fTanggal !== "") {
     $nilaiFilter[] = $fTanggal;
 }
 
-if ($fBulan > 0) {
-    $sqlPesanan .= " AND MONTH(p.tanggal_angkut) = ?";
-    $tipeFilter .= "i";
+if ($fBulan !== "") {
+    $sqlPesanan .= " AND DATE_FORMAT(p.tanggal_angkut, '%Y-%m') = ?";
+    $tipeFilter .= "s";
     $nilaiFilter[] = $fBulan;
 }
 
-if ($fTahun > 0) {
-    $sqlPesanan .= " AND YEAR(p.tanggal_angkut) = ?";
-    $tipeFilter .= "i";
+if ($fTahun !== "") {
+    $sqlPesanan .= " AND DATE_FORMAT(p.tanggal_angkut, '%Y') = ?";
+    $tipeFilter .= "s";
     $nilaiFilter[] = $fTahun;
+}
+
+if ($view === "tugas" && $fStatus !== "") {
+    $sqlPesanan .= " AND p.status = ?";
+    $tipeFilter .= "s";
+    $nilaiFilter[] = $fStatus;
 }
 
 foreach ($fNamaTokens as $tokenNama) {
@@ -1067,43 +1038,15 @@ function renderDaftarCard($p, $labelStatus, $tugasDiproses, $pesanTugasAktif) {
             </div>
         </section>
 
-        <?php if ($status === "selesai" || !empty($p["catatan"])): ?>
+        <?php if (!empty($p["catatan"])): ?>
             <div class="note-card">
                 <span class="block-label">Catatan pelanggan</span>
-                <p><?= e($p["catatan"] ?: "-") ?></p>
+                <p><?= e($p["catatan"]) ?></p>
             </div>
         <?php endif; ?>
     </div>
 
-    <?php if ($status === "selesai"): ?>
-        <div class="map-toggle-bar">
-            <button
-                type="button"
-                class="btn btn-outline-blue btn-toggle-map"
-                data-map-target="map-panel-<?= e($id) ?>"
-                aria-expanded="false"
-                aria-controls="map-panel-<?= e($id) ?>">
-                <?= kurir_icon("map") ?>
-                <span class="btn-map-text">Lihat Peta Perjalanan</span>
-            </button>
-        </div>
-
-        <div class="kurir-map-collapse" id="map-panel-<?= e($id) ?>" hidden>
-            <div class="kurir-map"
-                 data-lazy="1"
-                 data-pesanan-id="<?= e($id) ?>"
-                 data-pickup="<?= e($p["alamat_penjemputan"]) ?>"
-                 data-destination="<?= e($p["alamat_tujuan"]) ?>"
-                 data-kendaraan="<?= e($p["kendaraan"]) ?>">
-                <span class="map-vehicle">
-                    Pengangkutan: <?= e($p["kendaraan"]) ?>
-                </span>
-                <div class="peta-canvas"
-                     aria-label="Peta rute pesanan #<?= e($id) ?>"></div>
-                <p class="route-status">Menyiapkan peta...</p>
-            </div>
-        </div>
-    <?php elseif ($tampilkanPeta): ?>
+    <?php if ($tampilkanPeta): ?>
         <div class="kurir-map"
              data-pickup="<?= e($p["alamat_penjemputan"]) ?>"
              data-destination="<?= e($p["alamat_tujuan"]) ?>"
@@ -1244,9 +1187,7 @@ $judulHalamanKurir = $view === "selesai"
 kurir_header(
     $view,
     $judulHalamanKurir,
-    $view === "selesai"
-        ? ""
-        : '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">'
+    '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">'
 );
 ?>
 
@@ -1296,122 +1237,88 @@ kurir_header(
     <?= $view === "selesai" ? "Riwayat Pesanan Selesai" : "Daftar Tugas" ?>
 </h2>
 
-<?php
-    $jumlahFilterKurir = ($fTanggal !== "" ? 1 : 0)
-        + ($fBulan > 0 ? 1 : 0)
-        + ($fTahun > 0 ? 1 : 0)
-        + ($fNama !== "" ? 1 : 0);
-?>
-<section class="panel filter-panel <?= $jumlahFilterKurir > 0 ? 'is-open' : '' ?>" id="kurirFilterPanel" aria-labelledby="judul-filter">
-    <div class="kurir-filter-head">
-        <div>
-            <h3 id="judul-filter">Filter Pesanan</h3>
-            <p class="panel-intro">
-                <?= $view === "selesai"
-                    ? "Saring riwayat pesanan selesai berdasarkan tanggal, bulan, tahun penjemputan, atau nama pemesan."
-                    : "Saring daftar tugas berdasarkan tanggal, bulan, tahun penjemputan, atau nama pemesan." ?>
-            </p>
-        </div>
+<section class="panel filter-panel" aria-labelledby="judul-filter">
+    <h3 id="judul-filter">Filter Pesanan</h3>
+    <p class="panel-intro">
+        <?= $view === "selesai"
+            ? "Saring pesanan yang sudah selesai berdasarkan tanggal, bulan, tahun, atau nama pelanggan."
+            : "Saring tugas yang siap dijalankan berdasarkan tanggal, bulan, tahun, status, atau nama pelanggan." ?>
+    </p>
 
-        <div class="kurir-filter-mobile-actions">
-            <button
-                type="button"
-                class="btn btn-ghost kurir-filter-toggle"
-                id="kurirFilterToggle"
-                aria-expanded="<?= $jumlahFilterKurir > 0 ? 'true' : 'false' ?>"
-                aria-controls="kurirFilterBody">
-                <span class="kurir-filter-toggle-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                    <span>Filter</span>
-                    <?php if ($jumlahFilterKurir > 0): ?>
-                        <span class="kurir-filter-badge"><?= $jumlahFilterKurir ?></span>
-                    <?php endif; ?>
-                </span>
-                <span class="kurir-filter-chevron" aria-hidden="true">&#9662;</span>
-            </button>
-            <?php if ($jumlahFilterKurir > 0): ?>
-                <a class="btn btn-ghost kurir-filter-reset-inline" href="index.php?view=<?= e($view) ?>">Reset</a>
+    <form method="GET" action="index.php">
+        <input type="hidden" name="view" value="<?= e($view) ?>">
+        <div class="filter-grid">
+            <label>
+                Tanggal tertentu
+                <input type="date" name="tanggal" value="<?= e($fTanggal) ?>">
+            </label>
+
+            <label>
+                Bulan
+                <input type="month" name="bulan" value="<?= e($fBulan) ?>">
+            </label>
+
+            <label>
+                Tahun
+                <select name="tahun">
+                    <option value="">Semua tahun</option>
+                    <?php
+                        $tahunSekarang = (int) date("Y");
+                        $daftarTahun = range($tahunSekarang - 5, $tahunSekarang + 1);
+
+                        if (
+                            $fTahun !== ""
+                            && !in_array((int) $fTahun, $daftarTahun, true)
+                        ) {
+                            $daftarTahun[] = (int) $fTahun;
+                        }
+
+                        rsort($daftarTahun);
+
+                        foreach ($daftarTahun as $tahunOpsi):
+                    ?>
+                        <option
+                            value="<?= e($tahunOpsi) ?>"
+                            <?= $fTahun === (string) $tahunOpsi ? "selected" : "" ?>>
+                            <?= e($tahunOpsi) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+
+            <?php if ($view === "tugas"): ?>
+            <label>
+                Status proses
+                <select name="status">
+                    <option value="">Semua status siap</option>
+                    <?php foreach ($opsiFilterStatus as $nilaiStatus => $teksStatus): ?>
+                        <option
+                            value="<?= e($nilaiStatus) ?>"
+                            <?= $fStatus === $nilaiStatus ? "selected" : "" ?>>
+                            <?= e($teksStatus) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
             <?php endif; ?>
+
+            <label>
+                Nama pemesan
+                <input
+                    type="text"
+                    name="nama"
+                    value="<?= e($fNama) ?>"
+                    placeholder="Cari nama pelanggan...">
+            </label>
         </div>
-    </div>
 
-    <div class="kurir-filter-body" id="kurirFilterBody">
-        <form method="GET" action="index.php">
-            <input type="hidden" name="view" value="<?= e($view) ?>">
-            <div class="filter-grid">
-                <label class="filter-field-tanggal">
-                    Tanggal penjemputan
-                    <input type="date" name="tanggal" value="<?= e($fTanggal) ?>">
-                </label>
-
-                <label class="filter-field-bulan">
-                    Bulan penjemputan
-                    <select name="bulan">
-                        <option value="">Semua bulan</option>
-                        <?php foreach ($namaBulanKurir as $angkaBulan => $labelBulan): ?>
-                            <option
-                                value="<?= e($angkaBulan) ?>"
-                                <?= $fBulan === $angkaBulan ? "selected" : "" ?>>
-                                <?= e($labelBulan) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-
-                <label class="filter-field-tahun">
-                    Tahun penjemputan
-                    <select name="tahun">
-                        <option value="">Semua tahun</option>
-                        <?php
-                            $tahunSekarang = (int) date("Y");
-                            $tahunMin = min(
-                                $tahunSekarang - 2,
-                                !empty($daftarTahunKurirDb) ? min($daftarTahunKurirDb) : $tahunSekarang - 2
-                            );
-                            $tahunMax = max(
-                                $tahunSekarang + 4,
-                                !empty($daftarTahunKurirDb) ? max($daftarTahunKurirDb) : $tahunSekarang + 4
-                            );
-                            $daftarTahun = array_values(array_unique(array_merge(
-                                range($tahunMin, $tahunMax),
-                                $daftarTahunKurirDb
-                            )));
-
-                            if ($fTahun > 0 && !in_array($fTahun, $daftarTahun, true)) {
-                                $daftarTahun[] = $fTahun;
-                            }
-
-                            rsort($daftarTahun);
-
-                            foreach ($daftarTahun as $tahunOpsi):
-                        ?>
-                            <option
-                                value="<?= e($tahunOpsi) ?>"
-                                <?= $fTahun === (int) $tahunOpsi ? "selected" : "" ?>>
-                                <?= e($tahunOpsi) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-
-                <label class="filter-field-nama">
-                    Nama pemesan
-                    <input
-                        type="text"
-                        name="nama"
-                        value="<?= e($fNama) ?>"
-                        placeholder="Cari nama pelanggan...">
-                </label>
-            </div>
-
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-primary">Terapkan Filter</button>
-                <a class="btn btn-ghost" href="index.php?view=<?= e($view) ?>">
-                    Reset Filter
-                </a>
-            </div>
-        </form>
-    </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Terapkan Filter</button>
+            <a class="btn btn-ghost" href="index.php?view=<?= e($view) ?>">
+                Reset Filter
+            </a>
+        </div>
+    </form>
 
     <?php if ($filterAktif): ?>
         <p class="filter-info">
@@ -1460,130 +1367,9 @@ kurir_header(
 <?php endif; ?>
 
 <?php
-$footerScripts = "";
-if ($view === "selesai") {
-    $footerScripts = '<script>
-        (function () {
-            "use strict";
-
-            let petaLibrariesPromise = null;
-
-            function loadStylesheet(href) {
-                return new Promise(function (resolve, reject) {
-                    const existing = document.querySelector(\'link[href="\' + href + \'"]\');
-                    if (existing) {
-                        resolve();
-                        return;
-                    }
-                    const link = document.createElement("link");
-                    link.rel = "stylesheet";
-                    link.href = href;
-                    link.onload = resolve;
-                    link.onerror = function () {
-                        reject(new Error("Gagal memuat stylesheet peta."));
-                    };
-                    document.head.appendChild(link);
-                });
-            }
-
-            function loadScript(src) {
-                return new Promise(function (resolve, reject) {
-                    const existing = document.querySelector(\'script[src="\' + src + \'"]\');
-                    if (existing && existing.dataset.loaded === "1") {
-                        resolve();
-                        return;
-                    }
-                    const script = document.createElement("script");
-                    script.src = src;
-                    script.onload = function () {
-                        script.dataset.loaded = "1";
-                        resolve();
-                    };
-                    script.onerror = function () {
-                        script.remove();
-                        reject(new Error("Gagal memuat library peta."));
-                    };
-                    document.body.appendChild(script);
-                });
-            }
-
-            function ensurePetaLibraries() {
-                if (window.L && window.AngkutinKurirPeta) {
-                    return Promise.resolve();
-                }
-                if (!petaLibrariesPromise) {
-                    petaLibrariesPromise = loadStylesheet("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css")
-                        .then(function () {
-                            return loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
-                        })
-                        .then(function () {
-                            return loadScript("../assets/js/kurir_peta.js?v=20261218a");
-                        })
-                        .catch(function (err) {
-                            petaLibrariesPromise = null;
-                            throw err;
-                        });
-                }
-                return petaLibrariesPromise;
-            }
-
-            document.querySelectorAll(".btn-toggle-map").forEach(function (btn) {
-                btn.addEventListener("click", async function () {
-                    const targetId = btn.dataset.mapTarget || "";
-                    const panel = targetId ? document.getElementById(targetId) : null;
-                    if (!panel) return;
-
-                    const label = btn.querySelector(".btn-map-text");
-                    const isOpen = btn.getAttribute("aria-expanded") === "true";
-
-                    if (isOpen) {
-                        panel.hidden = true;
-                        btn.setAttribute("aria-expanded", "false");
-                        btn.classList.remove("is-open");
-                        if (label) label.textContent = "Lihat Peta Perjalanan";
-                        return;
-                    }
-
-                    panel.hidden = false;
-                    btn.setAttribute("aria-expanded", "true");
-                    btn.classList.add("is-open");
-                    if (label) label.textContent = "Memuat Peta...";
-                    btn.disabled = true;
-
-                    const mapContainer = panel.querySelector(".kurir-map");
-                    const statusEl = panel.querySelector(".route-status");
-
-                    try {
-                        await ensurePetaLibraries();
-                        if (window.AngkutinKurirPeta && mapContainer) {
-                            if (label) label.textContent = "Tutup Peta";
-                            btn.disabled = false;
-                            await window.AngkutinKurirPeta.init(mapContainer);
-                            if (!panel.hidden && mapContainer._petaState && mapContainer._petaState.map) {
-                                requestAnimationFrame(function () {
-                                    mapContainer._petaState.map.invalidateSize();
-                                });
-                            }
-                        }
-                    } catch (err) {
-                        if (statusEl) {
-                            statusEl.textContent = (err && err.message) || "Peta gagal dimuat. Silakan coba lagi.";
-                            statusEl.classList.add("error");
-                        }
-                        if (label) label.textContent = "Tutup Peta";
-                        btn.disabled = false;
-                    }
-                });
-            });
-        })();
-    </script>';
-} else {
-    $footerScripts = '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>'
-        . '<script src="../assets/js/kurir_peta.js?v=20261218a"></script>';
-}
-
 kurir_footer(
-    $footerScripts
+    '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>'
+    . '<script src="../assets/js/kurir_peta.js?v=20261127a"></script>'
     . '<script>
         function isiAlasanKurir(targetId, teks) {
             const el = document.getElementById(targetId);

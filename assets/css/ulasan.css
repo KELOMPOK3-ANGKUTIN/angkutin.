@@ -6,7 +6,7 @@
     padding: 72px 6%;
     background: #f4f7fc;
     color: #172e4d;
-    overflow-x: clip;
+    overflow: hidden;
 }
 .reviews-inner { max-width: 1240px; margin: 0 auto; }
 .reviews-heading, .review-form-heading {
@@ -40,24 +40,20 @@
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y;
-    overscroll-behavior-x: contain;
-    outline: none;
 }
 .reviews-carousel::-webkit-scrollbar { display: none; }
-.reviews-carousel.is-dragging {
-    cursor: grabbing;
-    user-select: none;
-}
-.reviews-carousel.is-dragging * {
-    user-select: none;
-}
+.reviews-carousel.is-dragging { cursor: grabbing; user-select: none; }
 .reviews-track {
     display: flex;
     align-items: stretch;
     gap: 20px;
     width: max-content;
-    padding: 8px 4px 22px;
+    padding: 8px 2px 22px;
+    animation: reviews-marquee 42s linear infinite;
 }
+.reviews-carousel:hover .reviews-track,
+.reviews-carousel:focus-within .reviews-track,
+.reviews-carousel.is-dragging .reviews-track { animation-play-state: paused; }
 .review-card {
     box-sizing: border-box;
     display: flex;
@@ -201,19 +197,12 @@
 .review-alert { margin: 0 auto 18px; max-width: 650px; padding: 11px 14px; }
 .review-alert.success { background: #d1fae5; color: #065f46; }
 .review-alert.error { background: #fee2e2; color: #991b1b; }
-@media (max-width: 900px) {
-    .review-card { flex-basis: 292px; width: 292px; }
-}
 @media (max-width: 600px) {
     .reviews-section { padding: 52px 5%; }
-    .review-card { flex-basis: min(290px, calc(100vw - 48px)); width: min(290px, calc(100vw - 48px)); padding: 20px; }
+    .review-card { flex-basis: 275px; width: 275px; padding: 21px; }
     .review-form-container { max-width: 440px; padding: 17px 15px; }
-    .review-controls { gap: 10px; font-size: 11.5px; }
+    .review-controls { gap: 8px; font-size: 11px; }
 }
-@media (max-width: 375px) {
-    .review-card { flex-basis: min(268px, calc(100vw - 38px)); width: min(268px, calc(100vw - 38px)); padding: 18px; }
-}
-.review-controls button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+@media (prefers-reduced-motion: reduce) {
+    .reviews-track { animation: none; }
 }

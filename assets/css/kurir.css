@@ -403,162 +403,26 @@ a.kstat-card:hover {
 
 .filter-panel { margin-bottom: 18px; }
 
-.kurir-filter-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.kurir-filter-head h3 {
-  margin: 0 0 4px;
-  color: var(--navy);
-  font-size: 16.5px;
-}
-
-.kurir-filter-mobile-actions {
-  display: none;
-  align-items: center;
-  gap: 8px;
-}
-
-.kurir-filter-toggle {
-  min-height: 36px;
-  padding: 6px 12px;
-  gap: 8px;
-}
-
-.kurir-filter-toggle-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.kurir-filter-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--blue);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.kurir-filter-chevron {
-  font-size: 12px;
-  transition: transform 0.2s ease;
-}
-
-.filter-panel.is-open .kurir-filter-chevron {
-  transform: rotate(180deg);
-}
-
-.kurir-filter-reset-inline {
-  min-height: 36px;
-  padding: 6px 12px;
-}
-
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.35fr;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
   align-items: end;
 }
 
-.filter-grid label {
-  display: block;
-  min-width: 0;
-}
-
-.filter-grid input[type="date"],
-.filter-grid input[type="text"],
-.filter-grid select {
-  height: 42px;
-  margin-top: 6px;
-}
+.filter-grid label { display: block; }
 
 .filter-actions {
   display: flex;
-  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: 16px;
-}
-
-.filter-actions .btn,
-.filter-actions button {
-  min-height: 40px;
-  padding: 9px 18px;
+  margin-top: 14px;
 }
 
 .filter-info {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 12.5px;
-}
-
-@media (max-width: 960px) {
-  .filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .kurir-filter-head {
-    align-items: center;
-  }
-  .kurir-filter-head .panel-intro {
-    margin-bottom: 0;
-  }
-  .kurir-filter-mobile-actions {
-    display: flex;
-    width: 100%;
-    justify-content: space-between;
-    margin-top: 10px;
-  }
-  .kurir-filter-body {
-    display: none;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--border);
-  }
-  .filter-panel.is-open .kurir-filter-body {
-    display: block;
-  }
-  .filter-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .filter-field-tanggal,
-  .filter-field-nama {
-    grid-column: 1 / -1;
-  }
-  .filter-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 12px;
-  }
-  .filter-actions .btn,
-  .filter-actions button {
-    width: 100%;
-    padding: 9px 10px;
-  }
-}
-
-@media (max-width: 390px) {
-  .filter-grid {
-    grid-template-columns: 1fr;
-  }
-  .filter-field-tanggal,
-  .filter-field-nama {
-    grid-column: auto;
-  }
 }
 
 /* ==========================================================
@@ -967,46 +831,6 @@ button,
 }
 .btn-outline-danger:hover { background: var(--danger-soft); }
 
-.btn-outline-blue {
-  border-color: #bfdbfe;
-  background: var(--blue-soft);
-  color: var(--blue);
-}
-.btn-outline-blue:hover {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
-}
-.btn-outline-blue.is-open {
-  background: #fff;
-  border-color: #cbd5e1;
-  color: var(--navy);
-}
-.btn-outline-blue.is-open:hover {
-  background: var(--light);
-  border-color: #94a3b8;
-  color: var(--navy);
-}
-
-.map-toggle-bar {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.kurir-map-collapse {
-  margin-top: 12px;
-}
-
-.kurir-map-collapse[hidden] {
-  display: none;
-}
-
-.kurir-map-collapse .kurir-map {
-  margin-top: 0;
-}
-
 button:disabled,
 .btn:disabled {
   opacity: .55;
@@ -1132,15 +956,10 @@ button:disabled,
     position: fixed;
     inset: 0 auto 0 0;
     width: 256px;
-    max-width: 85vw;
     height: 100vh;
     transform: translateX(-100%);
     transition: transform .25s ease;
     box-shadow: 10px 0 30px rgba(14, 32, 56, .25);
-  }
-
-  .sidebar-nav {
-    gap: 8px;
   }
 
   .kurir-shell.sidebar-open .sidebar { transform: translateX(0); }
@@ -1195,8 +1014,7 @@ button:disabled,
 
   .form-actions { flex-direction: column; }
   .form-actions .btn,
-  .form-actions button,
-  .btn-toggle-map { width: 100%; }
+  .form-actions button { width: 100%; }
 
   .peta-canvas { height: 270px; }
 }

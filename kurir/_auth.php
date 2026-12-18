@@ -7,15 +7,9 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . "/../koneksi.php";
-require_once __DIR__ . "/../includes/password_reset_helper.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: ../auth/Form%20login.php");
-    exit;
-}
-
-if (!validasiVersiSesiLogin($conn)) {
-    header("Location: ../auth/Form%20login.php?sesi=kedaluwarsa");
     exit;
 }
 

@@ -24,7 +24,7 @@ if (!function_exists("formatRupiahSingkat")) {
     }
 }
 
-// Daftar tahun tersedia pada pesanan selesai + rentang dinamis
+// Daftar tahun tersedia pada pesanan selesai
 $tahunSelesai = [];
 $resThSelesai = mysqli_query(
     $conn,
@@ -41,37 +41,13 @@ if ($resThSelesai) {
     }
 }
 
-$tahunSekarang = (int) date("Y");
-$tahunMulai = min(
-    $tahunSekarang - 3,
-    !empty($tahunSelesai) ? min($tahunSelesai) : $tahunSekarang - 3
-);
-$tahunAkhir = max(
-    $tahunSekarang + 4,
-    !empty($tahunSelesai) ? max($tahunSelesai) : $tahunSekarang + 4
-);
-$daftarTahunPenghasilan = array_values(array_unique(array_merge(
-    range($tahunMulai, $tahunAkhir),
-    $tahunSelesai
-)));
-rsort($daftarTahunPenghasilan);
-
 $filterBulan = isset($_GET["bulan"]) ? (int) $_GET["bulan"] : 0;
 if ($filterBulan < 0 || $filterBulan > 12) {
     $filterBulan = 0;
 }
 
-$rawTahun = trim((string) ($_GET["tahun"] ?? ""));
-if (
-    $rawTahun === ""
-    || strcasecmp($rawTahun, "semua") === 0
-    || strcasecmp($rawTahun, "semua tahun") === 0
-    || $rawTahun === "0"
-) {
-    $filterTahun = 0;
-} elseif (preg_match('/^\d{1,4}$/', $rawTahun)) {
-    $filterTahun = (int) $rawTahun;
-} else {
+$filterTahun = isset($_GET["tahun"]) ? (int) $_GET["tahun"] : 0;
+if ($filterTahun < 0) {
     $filterTahun = 0;
 }
 
@@ -459,127 +435,48 @@ if ($filterBulan > 0 && $filterTahun > 0) {
         </div>
     </div>
 
-    <?php
-        $jumlahFilterPenghasilanAktif = ($filterBulan > 0 ? 1 : 0)
-            + ($filterTahun > 0 ? 1 : 0)
-            + ($filterBayar !== "semua" ? 1 : 0);
-    ?>
-    <div class="filter-collapse-wrap <?= $jumlahFilterPenghasilanAktif > 0 ? 'is-open' : '' ?>" id="adminFilterPenghasilan">
-        <div class="mobile-filter-bar">
-            <button type="button" class="btn btn-outline btn-sm mobile-filter-toggle" data-filter-target="adminFilterPenghasilan" aria-expanded="<?= $jumlahFilterPenghasilanAktif > 0 ? 'true' : 'false' ?>">
-                <span class="mobile-filter-toggle-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                    <span>Filter</span>
-                    <?php if ($jumlahFilterPenghasilanAktif > 0): ?>
-                        <span class="filter-active-badge"><?= $jumlahFilterPenghasilanAktif ?></span>
-                    <?php endif; ?>
-                </span>
-                <span class="filter-chevron" aria-hidden="true">&#9662;</span>
-            </button>
-            <?php if ($jumlahFilterPenghasilanAktif > 0): ?>
-                <a href="index.php?page=penghasilan" class="btn btn-outline btn-sm mobile-filter-reset-inline">Reset</a>
-            <?php endif; ?>
+    <form class="filter-bar" method="GET" action="index.php" style="grid-template-columns:1fr 1fr 1fr auto;">
+        <input type="hidden" name="page" value="penghasilan">
+        <input type="hidden" name="skala" value="<?= e($skalaDiagram) ?>">
+
+        <div class="filter-field">
+            <label for="penghasilanBulan">Bulan (Tanggal Selesai)</label>
+            <select id="penghasilanBulan" name="bulan" class="select-control" onchange="this.form.submit()">
+                <option value="0">Semua Bulan (Perbandingan Bulanan)</option>
+                <?php for ($b = 1; $b <= 12; $b++): ?>
+                    <option value="<?= $b ?>" <?= $filterBulan === $b ? "selected" : "" ?>>
+                        <?= e(namaBulanIndo($b)) ?>
+                    </option>
+                <?php endfor; ?>
+            </select>
         </div>
 
-        <div class="filter-collapse-body">
-            <form class="filter-bar filter-bar-penghasilan" method="GET" action="index.php">
-                <input type="hidden" name="page" value="penghasilan">
-                <input type="hidden" name="skala" value="<?= e($skalaDiagram) ?>">
-
-                <div class="filter-field">
-                    <label for="penghasilanBulan">Bulan (Tanggal Selesai)</label>
-                    <select id="penghasilanBulan" name="bulan" class="select-control" onchange="this.form.submit()">
-                        <option value="0">Semua Bulan (Perbandingan Bulanan)</option>
-                        <?php for ($b = 1; $b <= 12; $b++): ?>
-                            <option value="<?= $b ?>" <?= $filterBulan === $b ? "selected" : "" ?>>
-                                <?= e(namaBulanIndo($b)) ?>
-                            </option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
-
-                <div class="filter-field">
-                    <label for="filterTahunInput">Tahun (Tanggal Selesai)</label>
-                    <div class="year-combobox" id="yearCombobox" data-auto-submit="1">
-                        <input
-                            type="text"
-                            id="filterTahunInput"
-                            name="tahun"
-                            class="input-control year-input"
-                            value="<?= $filterTahun > 0 ? e((string) $filterTahun) : "" ?>"
-                            placeholder="Semua Tahun (atau ketik tahun...)"
-                            inputmode="numeric"
-                            maxlength="4"
-                            autocomplete="off"
-                            role="combobox"
-                            aria-autocomplete="list"
-                            aria-expanded="false"
-                            aria-controls="yearDropdownList"
-                        >
-                        <button
-                            type="button"
-                            class="year-clear-btn"
-                            id="yearClearBtn"
-                            title="Pilih Semua Tahun"
-                            aria-label="Hapus filter tahun (Semua Tahun)"
-                            <?= $filterTahun > 0 ? "" : "hidden" ?>
-                        >&times;</button>
-                        <button
-                            type="button"
-                            class="year-toggle-btn"
-                            id="yearToggleBtn"
-                            title="Tampilkan daftar tahun"
-                            aria-label="Tampilkan daftar tahun"
-                        >&#9662;</button>
-
-                        <div class="year-dropdown" id="yearDropdownList" role="listbox" hidden>
-                            <button
-                                type="button"
-                                class="year-option year-option-all <?= $filterTahun === 0 ? "is-selected" : "" ?>"
-                                data-value=""
-                                role="option"
-                                aria-selected="<?= $filterTahun === 0 ? "true" : "false" ?>"
-                            >
-                                <span>Semua Tahun</span>
-                                <small>Tampilkan semua</small>
-                            </button>
-                            <?php foreach ($daftarTahunPenghasilan as $th): ?>
-                                <button
-                                    type="button"
-                                    class="year-option <?= $filterTahun === $th ? "is-selected" : "" ?>"
-                                    data-value="<?= $th ?>"
-                                    role="option"
-                                    aria-selected="<?= $filterTahun === $th ? "true" : "false" ?>"
-                                >
-                                    <span><?= $th ?></span>
-                                    <?php if ($th === $tahunSekarang): ?>
-                                        <small>Tahun ini</small>
-                                    <?php elseif (in_array($th, $tahunSelesai, true)): ?>
-                                        <small>Ada data</small>
-                                    <?php endif; ?>
-                                </button>
-                            <?php endforeach; ?>
-                            <div class="year-custom-hint" id="yearCustomHint" hidden></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="filter-field filter-field-bayar">
-                    <label for="penghasilanBayar">Status Bukti Bayar</label>
-                    <select id="penghasilanBayar" name="bayar" class="select-control" onchange="this.form.submit()">
-                        <option value="semua" <?= $filterBayar === "semua" ? "selected" : "" ?>>Semua Pesanan Selesai</option>
-                        <option value="diunggah" <?= $filterBayar === "diunggah" ? "selected" : "" ?>>Bukti Bayar Diunggah</option>
-                        <option value="menunggu" <?= $filterBayar === "menunggu" ? "selected" : "" ?>>Tanpa Bukti Sistem</option>
-                    </select>
-                </div>
-
-                <div class="filter-actions">
-                    <button type="submit" class="btn btn-blue">Tampilkan</button>
-                    <a href="index.php?page=penghasilan" class="btn btn-outline">Reset</a>
-                </div>
-            </form>
+        <div class="filter-field">
+            <label for="penghasilanTahun">Tahun (Tanggal Selesai)</label>
+            <select id="penghasilanTahun" name="tahun" class="select-control" onchange="this.form.submit()">
+                <option value="0">Semua Tahun</option>
+                <?php foreach ($tahunSelesai as $th): ?>
+                    <option value="<?= $th ?>" <?= $filterTahun === $th ? "selected" : "" ?>>
+                        <?= $th ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
-    </div>
+
+        <div class="filter-field">
+            <label for="penghasilanBayar">Status Bukti Bayar</label>
+            <select id="penghasilanBayar" name="bayar" class="select-control" onchange="this.form.submit()">
+                <option value="semua" <?= $filterBayar === "semua" ? "selected" : "" ?>>Semua Pesanan Selesai</option>
+                <option value="diunggah" <?= $filterBayar === "diunggah" ? "selected" : "" ?>>Bukti Bayar Diunggah</option>
+                <option value="menunggu" <?= $filterBayar === "menunggu" ? "selected" : "" ?>>Tanpa Bukti Sistem</option>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-blue">Tampilkan</button>
+            <a href="index.php?page=penghasilan" class="btn btn-outline">Reset</a>
+        </div>
+    </form>
 </section>
 
 <section class="two-col-grid">
@@ -813,7 +710,7 @@ if ($filterBulan > 0 && $filterTahun > 0) {
     </div>
 
     <div class="table-wrapper" style="margin-bottom:22px;">
-        <table class="table-compact table-rekap-bulan">
+        <table class="table-compact">
             <thead>
                 <tr>
                     <th>Periode (Bulan &amp; Tahun)</th>
@@ -844,23 +741,23 @@ if ($filterBulan > 0 && $filterTahun > 0) {
                             $rataBln = $rb["jumlah"] > 0 ? ($rb["total"] / $rb["jumlah"]) : 0;
                         ?>
                         <tr>
-                            <td data-label="Periode">
+                            <td>
                                 <a href="<?= e($urlBulan) ?>" style="font-weight:800;">
                                     <?= e($rb["label"]) ?>
                                 </a>
                             </td>
-                            <td data-label="Pesanan Selesai"><?= $rb["jumlah"] ?> pesanan</td>
-                            <td data-label="Total Jarak"><?= number_format($rb["jarak"], 1, ",", ".") ?> km</td>
-                            <td data-label="Rata-rata / Pesanan"><?= e(rupiah($rataBln)) ?></td>
-                            <td data-label="Total Penghasilan"><strong style="color:var(--green);"><?= e(rupiah($rb["total"])) ?></strong></td>
+                            <td><?= $rb["jumlah"] ?> pesanan</td>
+                            <td><?= number_format($rb["jarak"], 1, ",", ".") ?> km</td>
+                            <td><?= e(rupiah($rataBln)) ?></td>
+                            <td><strong style="color:var(--green);"><?= e(rupiah($rb["total"])) ?></strong></td>
                         </tr>
                     <?php endforeach; ?>
                     <tr class="table-total-row">
-                        <td data-label="Ringkasan">TOTAL</td>
-                        <td data-label="Pesanan Selesai"><?= $jumlahSelesai ?> pesanan</td>
-                        <td data-label="Total Jarak"><?= number_format($totalJarak, 1, ",", ".") ?> km</td>
-                        <td data-label="Rata-rata / Pesanan"><?= e(rupiah($rataRataOrder)) ?></td>
-                        <td data-label="Total Penghasilan" style="color:var(--green);"><?= e(rupiah($totalPenghasilan)) ?></td>
+                        <td>TOTAL</td>
+                        <td><?= $jumlahSelesai ?> pesanan</td>
+                        <td><?= number_format($totalJarak, 1, ",", ".") ?> km</td>
+                        <td><?= e(rupiah($rataRataOrder)) ?></td>
+                        <td style="color:var(--green);"><?= e(rupiah($totalPenghasilan)) ?></td>
                     </tr>
                 <?php endif; ?>
             </tbody>
@@ -876,7 +773,7 @@ if ($filterBulan > 0 && $filterTahun > 0) {
     </div>
 
     <div class="table-wrapper">
-        <table class="income-table">
+        <table>
             <thead>
                 <tr>
                     <th>ID</th>
@@ -886,7 +783,7 @@ if ($filterBulan > 0 && $filterTahun > 0) {
                     <th>Armada &amp; Jarak</th>
                     <th>Status Bayar</th>
                     <th>Pendapatan</th>
-                    <th class="no-print col-bukti-head">BUKTI</th>
+                    <th class="no-print">Bukti</th>
                 </tr>
             </thead>
             <tbody>
@@ -906,49 +803,46 @@ if ($filterBulan > 0 && $filterTahun > 0) {
                             $buktiAda = ($tr["status_pembayaran"] === "diunggah" || !empty($tr["bukti_pembayaran"]));
                         ?>
                         <tr>
-                            <td data-label="ID"><strong>#<?= e($tr["id"]) ?></strong></td>
-                            <td data-label="Waktu Selesai">
+                            <td><strong>#<?= e($tr["id"]) ?></strong></td>
+                            <td>
                                 <?= e(date("d M Y H:i", strtotime($waktuSelesai))) ?><br>
                                 <span class="muted-text">Angkut: <?= e($tr["tanggal_angkut"]) ?></span>
                             </td>
-                            <td data-label="Pelanggan">
+                            <td>
                                 <strong><?= e($tr["nama_pelanggan"]) ?></strong><br>
                                 <span class="muted-text">
                                     <?= !empty($tr["username_pelanggan"]) ? "@" . e($tr["username_pelanggan"]) : "Akun dihapus" ?>
                                 </span>
                             </td>
-                            <td data-label="Kurir"><?= e($tr["username_kurir"] ?? "Kurir dihapus") ?></td>
-                            <td data-label="Armada &amp; Jarak"><?= e($tr["kendaraan"]) ?> • <?= e($tr["jarak_km"]) ?> km</td>
-                            <td data-label="Status Bayar">
+                            <td><?= e($tr["username_kurir"] ?? "Kurir dihapus") ?></td>
+                            <td><?= e($tr["kendaraan"]) ?> • <?= e($tr["jarak_km"]) ?> km</td>
+                            <td>
                                 <span class="badge <?= $buktiAda ? 'badge-selesai' : 'badge-menunggu' ?>">
                                     <?= $buktiAda ? "Bukti Diunggah" : "Tanpa Bukti Sistem" ?>
                                 </span>
                             </td>
-                            <td data-label="Pendapatan"><strong style="color:var(--green);"><?= e(rupiah($tr["estimasi_biaya"])) ?></strong></td>
-                            <td class="no-print col-bukti-cell" data-label="Bukti">
-                                <div class="proof-btn-stack">
+                            <td><strong style="color:var(--green);"><?= e(rupiah($tr["estimasi_biaya"])) ?></strong></td>
+                            <td class="no-print">
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                     <?php if (!empty($tr["bukti_pembayaran"])): ?>
                                         <button type="button" class="btn btn-sm btn-outline"
                                                 onclick="bukaLightbox('../<?= e($tr['bukti_pembayaran']) ?>', 'Bukti Bayar #<?= e($tr['id']) ?>')">
-                                            Bukti Pembayaran
+                                            Bayar
                                         </button>
                                     <?php endif; ?>
                                     <?php if (!empty($tr["foto_bukti"])): ?>
                                         <button type="button" class="btn btn-sm btn-outline"
                                                 onclick="bukaLightbox('../<?= e($tr['foto_bukti']) ?>', 'Bukti Kurir #<?= e($tr['id']) ?>')">
-                                            Penyelesaian
+                                            Kurir
                                         </button>
-                                    <?php endif; ?>
-                                    <?php if (empty($tr["bukti_pembayaran"]) && empty($tr["foto_bukti"])): ?>
-                                        <span class="muted-text">-</span>
                                     <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
                     <tr class="table-total-row">
-                        <td colspan="6" data-label="Ringkasan">TOTAL PENGHASILAN (<?= $jumlahSelesai ?> TRANSAKSI)</td>
-                        <td data-label="Total" style="color:var(--green);"><?= e(rupiah($totalPenghasilan)) ?></td>
+                        <td colspan="6">TOTAL PENGHASILAN (<?= $jumlahSelesai ?> TRANSAKSI)</td>
+                        <td style="color:var(--green);"><?= e(rupiah($totalPenghasilan)) ?></td>
                         <td class="no-print"></td>
                     </tr>
                 <?php endif; ?>

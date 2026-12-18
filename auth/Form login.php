@@ -1,24 +1,13 @@
 <?php
 session_start();
 require_once "../koneksi.php";
-require_once "../includes/password_reset_helper.php";
 
 $pesan = "";
 $warna = "red";
 
-if (!empty($_SESSION["flash_login_success"])) {
-    $pesan = (string) $_SESSION["flash_login_success"];
-    $warna = "green";
-    unset($_SESSION["flash_login_success"]);
-} elseif (isset($_GET["reset"]) && $_GET["reset"] === "berhasil") {
-    $pesan = "Password berhasil diperbarui. Silakan login menggunakan password baru Anda.";
-    $warna = "green";
-} elseif (isset($_GET["daftar"]) && $_GET["daftar"] === "berhasil") {
+if (isset($_GET["daftar"]) && $_GET["daftar"] === "berhasil") {
     $pesan = "Pendaftaran berhasil! Silakan login.";
     $warna = "green";
-} elseif (isset($_GET["sesi"]) && $_GET["sesi"] === "kedaluwarsa") {
-    $pesan = "Sesi Anda berakhir karena password akun telah diperbarui. Silakan login kembali.";
-    $warna = "red";
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -63,7 +52,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $_SESSION["username"] = $usernameDB;
                     $_SESSION["email"] = $emailDB;
                     $_SESSION["role"] = $roleDB;
-                    $_SESSION["session_version"] = ambilSessionVersionUser($conn, (int) $id);
                     $_SESSION["login_berhasil"] = true;
 
                     mysqli_stmt_close($query);
@@ -93,7 +81,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <title>Login - Jasa Pindah Rumah</title>
     <?php require __DIR__ . "/../includes/favicon.php"; ?>
 
-    <link rel="stylesheet" href="../assets/css/Form%20login.css?v=20261218a">
+    <link rel="stylesheet" href="../assets/css/Form%20login.css">
 </head>
 <body>
 
@@ -120,10 +108,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         autocomplete="current-password"
         required
     >
-
-    <div class="forgot-wrap">
-        <a href="lupa_password.php" class="forgot-link">Lupa Password?</a>
-    </div>
 
     <button type="submit">Login</button>
 

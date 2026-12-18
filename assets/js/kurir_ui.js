@@ -78,13 +78,4 @@
 
   window.addEventListener("hashchange", sinkronkanMenuDariHash);
   sinkronkanMenuDariHash();
-
-  const filterPanel = document.getElementById("kurirFilterPanel");
-  const filterToggle = document.getElementById("kurirFilterToggle");
-  if (filterPanel && filterToggle) {
-    filterToggle.addEventListener("click", function () {
-      const isOpen = filterPanel.classList.toggle("is-open");
-      filterToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    });
-  }
 })();

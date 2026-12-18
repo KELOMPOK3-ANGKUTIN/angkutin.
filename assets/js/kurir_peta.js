@@ -14,9 +14,8 @@
 
   if (!window.L) return;
 
-  const containers = Array.from(
-    document.querySelectorAll('.kurir-map:not([data-lazy="1"])')
-  );
+  const containers = Array.from(document.querySelectorAll(".kurir-map"));
+  if (!containers.length) return;
 
   const pembersih = [];
 
@@ -739,61 +738,20 @@
     }
   }
 
-  async function initLazyContainer(container) {
-    if (!container || !window.L) return;
-
-    if (container.dataset.mapLoaded === "1") {
-      if (container._petaState && container._petaState.map) {
-        container._petaState.map.invalidateSize();
-        sesuaikanBatas(container._petaState, container._petaState.map, true);
-      }
-      return;
-    }
-
-    if (container._initPromise) {
-      return container._initPromise;
-    }
-
-    container.dataset.mapLoading = "1";
-    container._initPromise = initMap(container)
-      .then(function () {
-        container.dataset.mapLoaded = "1";
-        if (container._petaState && container._petaState.map) {
-          container._petaState.map.invalidateSize();
-          sesuaikanBatas(container._petaState, container._petaState.map, true);
-        }
-      })
-      .catch(function (err) {
-        container._initPromise = null;
-        throw err;
-      })
-      .finally(function () {
-        delete container.dataset.mapLoading;
-      });
-
-    return container._initPromise;
-  }
-
-  window.AngkutinKurirPeta = {
-    init: initLazyContainer
-  };
-
   // Proses satu peta pada satu waktu agar geocoding tetap ramah server.
-  if (containers.length) {
-    let antrean = Promise.resolve();
+  let antrean = Promise.resolve();
 
-    containers.forEach(function (container, index) {
-      antrean = antrean.then(function () {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, index === 0 ? 0 : 1200);
-        });
-      }).then(function () {
-        return initMap(container);
-      }).catch(function () {
-        // Lanjut ke kartu berikutnya meski satu peta gagal dimuat.
+  containers.forEach(function (container, index) {
+    antrean = antrean.then(function () {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, index === 0 ? 0 : 1200);
       });
+    }).then(function () {
+      return initMap(container);
+    }).catch(function () {
+      // Lanjut ke kartu berikutnya meski satu peta gagal dimuat.
     });
-  }
+  });
 
   window.addEventListener("beforeunload", function () {
     pembersih.forEach(function (bersihkan) {

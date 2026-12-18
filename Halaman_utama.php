@@ -13,10 +13,6 @@ $isLoggedIn = isset($_SESSION["user_id"]);
 $fotoProfil = "";
 if ($isLoggedIn) {
     require_once __DIR__ . "/koneksi.php";
-    require_once __DIR__ . "/includes/password_reset_helper.php";
-    if (!validasiVersiSesiLogin($conn)) {
-        $isLoggedIn = false;
-    } else {
     $cekSesiId = (int) $_SESSION["user_id"];
     $stmtSesi = mysqli_prepare($conn, "SELECT username, status_akun, foto_profil FROM users WHERE id = ? LIMIT 1");
     if ($stmtSesi) {
@@ -36,7 +32,6 @@ if ($isLoggedIn) {
                 $fotoProfil = $sesiAkun["foto_profil"];
             }
         }
-    }
     }
 }
 
@@ -95,8 +90,8 @@ $dashboardLabel = $isAdmin
     <title>Angkutin - Jasa Angkut Barang</title>
     <?php require __DIR__ . "/includes/favicon.php"; ?>
 
-    <link rel="stylesheet" href="assets/css/Halaman_Utama.css?v=20261218a">
-    <link rel="stylesheet" href="assets/css/ulasan.css?v=20261218b">
+    <link rel="stylesheet" href="assets/css/Halaman_Utama.css?v=20261125b">
+    <link rel="stylesheet" href="assets/css/ulasan.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <!-- CSS tambahan khusus tombol akun dan logout -->
@@ -216,81 +211,18 @@ $dashboardLabel = $isAdmin
             color: #ffffff;
         }
 
-        .navbar-mobile-actions {
-            display: none;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-            margin-left: auto;
-        }
-
-        .mobile-profile-link {
-            padding: 3px 10px 3px 4px;
-            gap: 7px;
-            font-size: 12.5px;
-            max-width: 175px;
-            min-width: 0;
-        }
-
-        .mobile-profile-link .nav-profile-avatar,
-        .mobile-profile-link .nav-profile-initial {
-            width: 28px;
-            height: 28px;
-            font-size: 12px;
-        }
-
-        .mobile-profile-link .nav-profile-name {
-            max-width: 112px;
-            font-size: 12.5px;
-        }
-
         @media (max-width: 760px) {
-            .navbar-mobile-actions {
-                display: inline-flex;
-            }
-
             .navbar nav a.nav-feature-link {
                 justify-content: flex-start;
                 margin: 2px 0;
                 white-space: normal;
             }
+        }
 
-            .navbar nav .nav-profile-link {
-                display: none;
-            }
-
+        @media (max-width: 768px) {
             .nav-account {
-                justify-content: flex-start;
-                margin-top: 8px;
-            }
-
-            .nav-account .nav-logout {
-                width: 100%;
                 justify-content: center;
-            }
-        }
-
-        @media (max-width: 430px) {
-            .mobile-profile-link {
-                max-width: 146px;
-                padding: 3px 9px 3px 3px;
-            }
-
-            .mobile-profile-link .nav-profile-name {
-                max-width: 88px;
-            }
-        }
-
-        @media (max-width: 350px) {
-            .mobile-profile-link {
-                max-width: 114px;
-                padding: 3px 8px 3px 3px;
-                gap: 5px;
-            }
-
-            .mobile-profile-link .nav-profile-name {
-                max-width: 60px;
-                font-size: 11.5px;
+                margin-top: 10px;
             }
         }
     </style>
@@ -330,27 +262,12 @@ $dashboardLabel = $isAdmin
             <span>Angkut<span class="accent">in.</span></span>
         </a>
 
-        <div class="navbar-mobile-actions">
-            <?php if ($isLoggedIn): ?>
-                <a href="profil.php" class="nav-profile-link mobile-profile-link" title="Lihat Profil <?= $username ?>">
-                    <?php if ($fotoProfil !== ""): ?>
-                        <img src="<?= htmlspecialchars($fotoProfil, ENT_QUOTES, "UTF-8") ?>"
-                             alt="Foto profil <?= $username ?>"
-                             class="nav-profile-avatar">
-                    <?php else: ?>
-                        <span class="nav-profile-initial"><?= $inisialUser ?></span>
-                    <?php endif; ?>
-                    <span class="nav-profile-name"><?= $username ?></span>
-                </a>
-            <?php endif; ?>
-
-            <button
-                class="menu-toggle"
-                id="menuToggle"
-                aria-label="Buka menu"
-                aria-expanded="false"
-            >☰</button>
-        </div>
+        <button
+            class="menu-toggle"
+            id="menuToggle"
+            aria-label="Buka menu"
+            aria-expanded="false"
+        >☰</button>
 
         <nav id="navMenu">
             <a href="#beranda">Beranda</a>
@@ -749,7 +666,7 @@ $dashboardLabel = $isAdmin
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>const ANGKUTIN_CAN_BOOK = <?= $isPelanggan ? "true" : "false" ?>;</script>
     <script src="assets/js/Halaman_Utama.js"></script>
-    <script src="assets/js/ulasan.js?v=20261218c" defer></script>
+    <script src="assets/js/ulasan.js" defer></script>
 
 </body>
 </html>

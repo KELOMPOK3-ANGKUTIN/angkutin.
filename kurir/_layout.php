@@ -20,10 +20,7 @@ function kurir_icon($nama) {
             . '<path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path>',
         "menu" => '<path d="M4 7h16M4 12h16M4 17h16"></path>',
         "close" => '<path d="M6 6l12 12M18 6L6 18"></path>',
-        "phone" => '<path d="M6.6 3h3l1.5 4-2 1.4a12 12 0 0 0 5.5 5.5l1.4-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.6 5.2 2 2 0 0 1 6.6 3z"></path>',
-        "map" => '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>'
-            . '<line x1="9" y1="3" x2="9" y2="18"></line>'
-            . '<line x1="15" y1="6" x2="15" y2="21"></line>'
+        "phone" => '<path d="M6.6 3h3l1.5 4-2 1.4a12 12 0 0 0 5.5 5.5l1.4-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.6 5.2 2 2 0 0 1 6.6 3z"></path>'
     ];
 
     return '<svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -52,7 +49,7 @@ function kurir_header($active, $judul = "Dashboard Kurir", $extraHead = "") {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/kurir.css?v=20261218c">
+    <link rel="stylesheet" href="../assets/css/kurir.css?v=20261128a">
     <?= $extraHead ?>
 </head>
 <body>
@@ -156,7 +153,7 @@ function kurir_footer($extraScripts = "") {
     </div>
 </div>
 
-<script src="../assets/js/kurir_ui.js?v=20261218a"></script>
+<script src="../assets/js/kurir_ui.js?v=20261127a"></script>
 <?= $extraScripts ?>
 </body>
 </html>

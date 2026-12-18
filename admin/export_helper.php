@@ -232,35 +232,21 @@ function prosesExportAdmin(mysqli $conn, string $page, string $format): void
         if (!in_array($filterProses, $prosesValid, true)) {
             $filterProses = "semua";
         }
-        $filterTanggal = trim((string) ($_GET["tanggal"] ?? ""));
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $filterTanggal)) {
-            $filterTanggal = "";
-        }
         $filterBulan = isset($_GET["bulan"]) ? (int) $_GET["bulan"] : 0;
         $filterTahun = isset($_GET["tahun"]) ? (int) $_GET["tahun"] : 0;
         $cariAkun = trim($_GET["q"] ?? "");
-        $cariNomor = trim((string) ($_GET["no_pesanan"] ?? ""));
-        $cariNomorBersih = ltrim($cariNomor, "# \t\n\r\0\x0B");
-        if ($cariNomorBersih === "" && $cariNomor !== "") {
-            $cariNomorBersih = $cariNomor;
-        }
 
         $where = [];
         $types = "";
         $params = [];
 
-        if ($filterTanggal !== "") {
-            $where[] = "DATE(p.tanggal_angkut) = ?";
-            $types .= "s";
-            $params[] = $filterTanggal;
-        }
         if ($filterBulan > 0 && $filterBulan <= 12) {
-            $where[] = "MONTH(p.tanggal_angkut) = ?";
+            $where[] = "MONTH(p.created_at) = ?";
             $types .= "i";
             $params[] = $filterBulan;
         }
         if ($filterTahun > 0) {
-            $where[] = "YEAR(p.tanggal_angkut) = ?";
+            $where[] = "YEAR(p.created_at) = ?";
             $types .= "i";
             $params[] = $filterTahun;
         }
@@ -270,11 +256,6 @@ function prosesExportAdmin(mysqli $conn, string $page, string $format): void
             $like = "%" . $cariAkun . "%";
             $params[] = $like;
             $params[] = $like;
-        }
-        if ($cariNomorBersih !== "") {
-            $where[] = "CAST(p.id AS CHAR) LIKE ?";
-            $types .= "s";
-            $params[] = "%" . $cariNomorBersih . "%";
         }
         if ($filterProses === "menunggu") {
             $where[] = "p.status = 'menunggu'";
@@ -293,7 +274,7 @@ function prosesExportAdmin(mysqli $conn, string $page, string $format): void
         if (!empty($where)) {
             $sql .= " WHERE " . implode(" AND ", $where);
         }
-        $sql .= " ORDER BY p.tanggal_angkut DESC, p.created_at DESC, p.id DESC";
+        $sql .= " ORDER BY p.created_at DESC, p.id DESC";
 
         $stmt = mysqli_prepare($conn, $sql);
         if ($types !== "") {
@@ -313,10 +294,10 @@ function prosesExportAdmin(mysqli $conn, string $page, string $format): void
 
         $grupBulan = [];
         while ($row = mysqli_fetch_assoc($res)) {
-            $ymKey = !empty($row["tanggal_angkut"]) ? date("Y-m", strtotime($row["tanggal_angkut"])) : "lainnya";
+            $ymKey = !empty($row["created_at"]) ? date("Y-m", strtotime($row["created_at"])) : "lainnya";
             if (!isset($grupBulan[$ymKey])) {
                 $grupBulan[$ymKey] = [
-                    "label" => $ymKey === "lainnya" ? "Tanggal Penjemputan Tidak Diketahui" : "Penjemputan " . formatBulanTahun($ymKey),
+                    "label" => $ymKey === "lainnya" ? "Tanggal Tidak Diketahui" : formatBulanTahun($ymKey),
                     "rows" => [],
                     "total_biaya" => 0.0
                 ];

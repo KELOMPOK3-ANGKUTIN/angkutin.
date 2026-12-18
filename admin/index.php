@@ -12,12 +12,6 @@ if (!isset($_SESSION["user_id"])) {
     exit;
 }
 
-require_once __DIR__ . "/../includes/password_reset_helper.php";
-if (!validasiVersiSesiLogin($conn)) {
-    header("Location: ../auth/Form%20login.php?sesi=kedaluwarsa");
-    exit;
-}
-
 $user_id = (int) $_SESSION["user_id"];
 
 $stmt = mysqli_prepare(
@@ -134,7 +128,7 @@ $judulHalaman = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($judulHalaman[$page][0]) ?> — Dashboard Admin Angkutin</title>
     <?php require __DIR__ . "/../includes/favicon.php"; ?>
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261218g">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261128a">
 </head>
 <body>
 
@@ -291,22 +285,10 @@ function tutupModal(id) {
     modal.setAttribute("aria-hidden", "true");
 }
 
-function bukaModalResetPassword(btn) {
-    const modal = document.getElementById("modalResetPassword");
-    if (!modal || !btn) return;
-    document.getElementById("resetTargetUserId").value = btn.dataset.userId || "";
-    document.getElementById("resetTargetUsername").textContent = btn.dataset.username || "-";
-    document.getElementById("resetTargetEmail").textContent = btn.dataset.email || "-";
-    document.getElementById("resetTargetRole").textContent = btn.dataset.role || "-";
-    modal.classList.add("open");
-    modal.setAttribute("aria-hidden", "false");
-}
-
 document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
         tutupModal("modalTolak");
         tutupModal("modalLightbox");
-        tutupModal("modalResetPassword");
         toggleSidebar(false);
     }
 });
@@ -355,204 +337,6 @@ document.querySelectorAll("form.keep-scroll-form").forEach(function (form) {
         }, 5000);
     }
 })();
-
-(function () {
-    const combobox = document.getElementById("yearCombobox");
-    const input = document.getElementById("filterTahunInput");
-    const clearBtn = document.getElementById("yearClearBtn");
-    const toggleBtn = document.getElementById("yearToggleBtn");
-    const dropdown = document.getElementById("yearDropdownList");
-    const customHint = document.getElementById("yearCustomHint");
-    if (!combobox || !input || !dropdown) return;
-
-    const autoSubmit = combobox.dataset.autoSubmit === "1";
-    const parentForm = combobox.closest("form");
-    const options = Array.from(dropdown.querySelectorAll(".year-option"));
-    let highlightedIndex = -1;
-
-    function getVisibleOptions() {
-        return options.filter(function (opt) { return !opt.hidden; });
-    }
-
-    function syncClearBtn() {
-        if (clearBtn) {
-            clearBtn.hidden = input.value.trim() === "";
-        }
-    }
-
-    function syncSelectedState() {
-        const val = input.value.trim();
-        options.forEach(function (opt) {
-            const isMatch = (opt.dataset.value || "") === val;
-            opt.classList.toggle("is-selected", isMatch);
-            opt.setAttribute("aria-selected", isMatch ? "true" : "false");
-        });
-    }
-
-    function clearHighlight() {
-        highlightedIndex = -1;
-        options.forEach(function (opt) { opt.classList.remove("is-highlighted"); });
-    }
-
-    function openDropdown() {
-        dropdown.hidden = false;
-        input.setAttribute("aria-expanded", "true");
-        filterOptions();
-    }
-
-    function closeDropdown() {
-        dropdown.hidden = true;
-        input.setAttribute("aria-expanded", "false");
-        clearHighlight();
-    }
-
-    function filterOptions() {
-        const query = input.value.trim();
-        let exactMatch = false;
-
-        options.forEach(function (opt) {
-            const val = opt.dataset.value || "";
-            if (val === "") {
-                opt.hidden = false;
-                if (query === "") exactMatch = true;
-                return;
-            }
-            const visible = query === "" || val.indexOf(query) !== -1;
-            opt.hidden = !visible;
-            if (val === query) {
-                exactMatch = true;
-            }
-        });
-
-        if (customHint) {
-            if (query !== "" && !exactMatch) {
-                customHint.innerHTML = 'Gunakan tahun <strong>' + query.replace(/</g, "&lt;") + '</strong> (tekan Enter / tombol tampilkan)';
-                customHint.hidden = false;
-            } else {
-                customHint.hidden = true;
-            }
-        }
-
-        clearHighlight();
-    }
-
-    function selectValue(val, shouldSubmit) {
-        input.value = val;
-        syncClearBtn();
-        syncSelectedState();
-        closeDropdown();
-        if (shouldSubmit && autoSubmit && parentForm) {
-            parentForm.submit();
-        }
-    }
-
-    input.addEventListener("focus", openDropdown);
-    input.addEventListener("click", function () {
-        if (dropdown.hidden) openDropdown();
-    });
-
-    input.addEventListener("input", function () {
-        const cleaned = input.value.replace(/[^0-9]/g, "").slice(0, 4);
-        if (input.value !== cleaned) {
-            input.value = cleaned;
-        }
-        syncClearBtn();
-        syncSelectedState();
-        if (dropdown.hidden) {
-            openDropdown();
-        } else {
-            filterOptions();
-        }
-    });
-
-    input.addEventListener("keydown", function (e) {
-        const visible = getVisibleOptions();
-        if (e.key === "ArrowDown") {
-            e.preventDefault();
-            if (dropdown.hidden) openDropdown();
-            const list = getVisibleOptions();
-            if (!list.length) return;
-            highlightedIndex = (highlightedIndex + 1) % list.length;
-            list.forEach(function (o, idx) {
-                o.classList.toggle("is-highlighted", idx === highlightedIndex);
-            });
-            list[highlightedIndex].scrollIntoView({ block: "nearest" });
-        } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            if (dropdown.hidden) openDropdown();
-            const list = getVisibleOptions();
-            if (!list.length) return;
-            highlightedIndex = highlightedIndex <= 0 ? list.length - 1 : highlightedIndex - 1;
-            list.forEach(function (o, idx) {
-                o.classList.toggle("is-highlighted", idx === highlightedIndex);
-            });
-            list[highlightedIndex].scrollIntoView({ block: "nearest" });
-        } else if (e.key === "Enter") {
-            if (!dropdown.hidden && highlightedIndex >= 0 && visible[highlightedIndex]) {
-                e.preventDefault();
-                selectValue(visible[highlightedIndex].dataset.value || "", true);
-            } else {
-                closeDropdown();
-            }
-        } else if (e.key === "Escape") {
-            closeDropdown();
-        }
-    });
-
-    options.forEach(function (opt) {
-        opt.addEventListener("click", function () {
-            selectValue(opt.dataset.value || "", true);
-        });
-    });
-
-    if (customHint) {
-        customHint.addEventListener("click", function () {
-            closeDropdown();
-            if (autoSubmit && parentForm) {
-                parentForm.submit();
-            }
-        });
-    }
-
-    if (toggleBtn) {
-        toggleBtn.addEventListener("click", function () {
-            if (dropdown.hidden) {
-                openDropdown();
-                input.focus();
-            } else {
-                closeDropdown();
-            }
-        });
-    }
-
-    if (clearBtn) {
-        clearBtn.addEventListener("click", function () {
-            selectValue("", true);
-            if (!autoSubmit) {
-                input.focus();
-                openDropdown();
-            }
-        });
-    }
-
-    document.addEventListener("click", function (e) {
-        if (!combobox.contains(e.target)) {
-            closeDropdown();
-        }
-    });
-
-    syncClearBtn();
-})();
-
-document.querySelectorAll(".mobile-filter-toggle").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-        const targetId = btn.getAttribute("data-filter-target") || "";
-        const wrap = targetId ? document.getElementById(targetId) : btn.closest(".filter-collapse-wrap");
-        if (!wrap) return;
-        const isOpen = wrap.classList.toggle("is-open");
-        btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    });
-});
 </script>
 
 </body>

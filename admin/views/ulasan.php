@@ -129,59 +129,36 @@ $currentUlasanQuery = http_build_query([
         <span class="pill-tag"><?= count($daftarUlasan) ?> ulasan ditampilkan</span>
     </div>
 
-    <?php
-        $jumlahFilterUlasanAktif = ($cariUlasan !== "" ? 1 : 0) + ($filterRating > 0 ? 1 : 0);
-    ?>
-    <div class="filter-collapse-wrap <?= $jumlahFilterUlasanAktif > 0 ? 'is-open' : '' ?>" id="adminFilterUlasan" style="margin-bottom:18px;">
-        <div class="mobile-filter-bar">
-            <button type="button" class="btn btn-outline btn-sm mobile-filter-toggle" data-filter-target="adminFilterUlasan" aria-expanded="<?= $jumlahFilterUlasanAktif > 0 ? 'true' : 'false' ?>">
-                <span class="mobile-filter-toggle-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                    <span>Filter</span>
-                    <?php if ($jumlahFilterUlasanAktif > 0): ?>
-                        <span class="filter-active-badge"><?= $jumlahFilterUlasanAktif ?></span>
-                    <?php endif; ?>
-                </span>
-                <span class="filter-chevron" aria-hidden="true">&#9662;</span>
-            </button>
-            <?php if ($jumlahFilterUlasanAktif > 0): ?>
-                <a href="index.php?page=ulasan" class="btn btn-outline btn-sm mobile-filter-reset-inline">Reset</a>
-            <?php endif; ?>
+    <form class="filter-bar" method="GET" action="index.php" style="grid-template-columns:2fr 1fr auto;margin-bottom:18px;">
+        <input type="hidden" name="page" value="ulasan">
+
+        <div class="filter-field">
+            <label for="cariUlasanInput">Cari Username atau Isi Ulasan</label>
+            <input
+                type="text"
+                id="cariUlasanInput"
+                name="q"
+                class="input-control"
+                value="<?= e($cariUlasan) ?>"
+                placeholder="Cari nama akun atau kata di ulasan..."
+            >
         </div>
 
-        <div class="filter-collapse-body">
-            <form class="filter-bar filter-bar-ulasan" method="GET" action="index.php">
-                <input type="hidden" name="page" value="ulasan">
-
-                <div class="filter-field filter-field-search">
-                    <label for="cariUlasanInput">Cari Username atau Isi Ulasan</label>
-                    <input
-                        type="text"
-                        id="cariUlasanInput"
-                        name="q"
-                        class="input-control"
-                        value="<?= e($cariUlasan) ?>"
-                        placeholder="Cari nama akun atau kata di ulasan..."
-                    >
-                </div>
-
-                <div class="filter-field">
-                    <label for="filterRating">Filter Bintang</label>
-                    <select id="filterRating" name="rating" class="select-control">
-                        <option value="0" <?= $filterRating === 0 ? "selected" : "" ?>>Semua Rating</option>
-                        <?php for ($r = 5; $r >= 1; $r--): ?>
-                            <option value="<?= $r ?>" <?= $filterRating === $r ? "selected" : "" ?>><?= $r ?> Bintang</option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
-
-                <div class="filter-actions">
-                    <button type="submit" class="btn btn-blue">Filter</button>
-                    <a href="index.php?page=ulasan" class="btn btn-outline">Reset</a>
-                </div>
-            </form>
+        <div class="filter-field">
+            <label for="filterRating">Filter Bintang</label>
+            <select id="filterRating" name="rating" class="select-control">
+                <option value="0" <?= $filterRating === 0 ? "selected" : "" ?>>Semua Rating</option>
+                <?php for ($r = 5; $r >= 1; $r--): ?>
+                    <option value="<?= $r ?>" <?= $filterRating === $r ? "selected" : "" ?>><?= $r ?> Bintang</option>
+                <?php endfor; ?>
+            </select>
         </div>
-    </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-blue">Filter</button>
+            <a href="index.php?page=ulasan" class="btn btn-outline">Reset</a>
+        </div>
+    </form>
 
     <div class="table-wrapper">
         <table class="table-compact">
@@ -208,12 +185,12 @@ $currentUlasanQuery = http_build_query([
                 <?php else: ?>
                     <?php foreach ($daftarUlasan as $ul): ?>
                         <tr>
-                            <td data-label="ID">#<?= e($ul["id"]) ?></td>
-                            <td data-label="Pelanggan">
+                            <td>#<?= e($ul["id"]) ?></td>
+                            <td>
                                 <strong><?= e($ul["username"]) ?></strong><br>
                                 <span class="muted-text"><?= e($ul["email"]) ?></span>
                             </td>
-                            <td data-label="Rating">
+                            <td>
                                 <div class="stars" aria-label="<?= (int) $ul["rating"] ?> dari 5 bintang">
                                     <?php for ($s = 1; $s <= 5; $s++): ?>
                                         <span class="<?= $s <= (int) $ul["rating"] ? '' : 'off' ?>">★</span>
@@ -221,13 +198,13 @@ $currentUlasanQuery = http_build_query([
                                 </div>
                                 <span class="muted-text"><?= (int) $ul["rating"] ?>/5</span>
                             </td>
-                            <td data-label="Pesan Ulasan" style="max-width:440px;line-height:1.55;">
+                            <td style="max-width:440px;line-height:1.55;">
                                 “<?= e($ul["pesan"]) ?>”
                             </td>
-                            <td class="muted-text" data-label="Tanggal">
+                            <td class="muted-text">
                                 <?= e(date("d M Y H:i", strtotime($ul["created_at"]))) ?>
                             </td>
-                            <td data-label="Aksi">
+                            <td>
                                 <form method="POST" action="index.php"
                                       onsubmit="return confirm('Hapus ulasan dari <?= e($ul['username']) ?> secara permanen?');">
                                     <input type="hidden" name="csrf_token" value="<?= e($_SESSION["csrf_admin"]) ?>">
