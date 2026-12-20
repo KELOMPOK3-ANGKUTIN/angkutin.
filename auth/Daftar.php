@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </head>
 <body>
 
-<form id="registerForm" method="POST" action="daftar.php">
+<form id="registerForm" method="POST" action="Daftar.php">
     <h2>Daftar Akun</h2>
     <p class="subtitle">Buat akun untuk menggunakan layanan kami</p>
 
