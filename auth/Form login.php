@@ -117,7 +117,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <div class="link">
         Belum punya akun?
-        <a href="daftar.php">Daftar sekarang</a>
+        <a href="Daftar.php">Daftar sekarang</a>
     </div>
 </form>
 <script src="../assets/js/Form%20login.js"></script>
